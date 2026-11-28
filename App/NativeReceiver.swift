@@ -209,9 +209,9 @@ final class NativeReceiver {
             }
             if let target = configuration.carbitAddress {
                 self.carbit.onLog = { [weak self] in self?.log($0) }
-                self.carbit.onState = { [weak self] in
-                    self?.log($0)
-                    DispatchQueue.main.async { [weak self] in self?.onCarbitState?($0) }
+                self.carbit.onState = { [weak self] message in
+                    self?.log(message)
+                    DispatchQueue.main.async { [weak self] in self?.onCarbitState?(message) }
                 }
                 self.carbit.onTouches = { [weak self] in self?.touches(source: "carbit", $0) }
                 self.carbit.onKeyframeRequest = { [weak self] in self?.requestKeyFrame(reason: CWL("驾驶伴侣车机恢复")) }
