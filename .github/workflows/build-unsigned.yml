@@ -1,0 +1,46 @@
+name: build-unsigned-ipa
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 还原 CarPlay 认证身份文件
+        env:
+          IDENTITY_B64: ${{ secrets.IDENTITY_B64 }}
+        run: |
+          mkdir -p App/BundledIdentity
+          if [ -n "$IDENTITY_B64" ]; then
+            echo "$IDENTITY_B64" | base64 --decode > /tmp/identity.tgz
+            tar xzf /tmp/identity.tgz -C App/BundledIdentity
+            ls -l App/BundledIdentity
+          else
+            echo "::warning::未配置 IDENTITY_B64，构建出的 App 无法连接 CarPlay"
+          fi
+
+      - name: 生成 Xcode 工程
+        run: python3 Tools/generate_project.py
+
+      - name: 编译 arm64 Release（不签名）
+        run: |
+          xcodebuild -project TDSCarKit.xcodeproj -scheme TDSCarKit \
+            -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath build/source build
+
+      - name: 打包 unsigned IPA
+        run: |
+          APP="$(find build/source/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)"
+          echo "APP=$APP"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out && zip -qry ../CarWithin-carbit-unsigned.ipa Payload
+          ls -lh ../CarWithin-carbit-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CarWithin-carbit-ipa
+          path: CarWithin-carbit-unsigned.ipa
